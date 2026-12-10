@@ -1,0 +1,10 @@
+- **Broke 1:** `normalize_city` looked up aliases case-sensitively ("Bangalore", "Navi Mumbai" slipped through). Fix: collapse spaces, look up lower-case.
+- **Broke 2:** `min_years` took the last number ("0-2 yrs" -> 2, "1-3 years" -> 3), so those freshers were dropped. Fix: take `min()` of the numbers.
+- **Broke 3:** `dedupe` keyed on raw company+title+city, so case/alias variants were kept and `?utm_source=feed` copies were not caught.
+- **Judgement call:** in the data, company+title+city alone also merges *different* posts (e.g. J005 Fresher vs J024 3-5 yrs, different links). Since dedupe runs before the fresher filter, a fresher post could vanish behind a senior twin. So the key is now normalized company+title+city **+ canonical URL** (tracking params stripped). Result: 325 -> 300 (exactly the 25 utm copies), 206 fresher posts.
+- **Added (backend track):** `search(jobs, city=None, role_contains=None, fresher_only=True)`: city aliases/case ignored, title substring case-insensitive, newest first (id as tie-break).
+- **API:** `GET /jobs?city=Pune&q=analyst` (+ optional `fresher_only=false`) in `api/jobs.py`, using stdlib `http.server` only (zero deps), and the same file deploys as a Vercel function.
+- **Tests:** original 3 untouched and passing; added `tests/test_search.py` (data counts, search filters/sort, a real HTTP round-trip). `pytest -q` -> 7 passed.
+- **Threw away:** FastAPI/Flask (not needed for one GET), a DB (325 rows fit in memory), and pagination (YAGNI at this size).
+- **Not done / caveats:** no pagination or rate limiting; the URL is part of the dedupe key, so a repost with a new link counts as a new post.
+- **AI use:** built with Claude Code; I reviewed the data and each change and ran the tests myself.

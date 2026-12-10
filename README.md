@@ -19,6 +19,8 @@ python api/jobs.py                   # http://localhost:8000/jobs?city=Pune&q=an
 | `q` | case-insensitive substring of the job title |
 | `fresher_only` | default `true`; pass `false` for all posts |
 
+**Live:** https://job-feed-starter-fawn.vercel.app/jobs?city=Pune&q=analyst
+
 Deploy: `vercel --prod` from this folder (no dependencies; `api/jobs.py` is the function, and `/jobs` is rewritten to it).
 
 See `NOTES.md` for what broke and what changed.

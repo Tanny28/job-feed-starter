@@ -1,4 +1,4 @@
-import json, threading, urllib.request
+import json, threading, urllib.error, urllib.request
 from http.server import HTTPServer
 from jobfeed.feed import load, search, fresher_feed, dedupe
 
@@ -18,11 +18,27 @@ def test_search_defaults_and_fresher_flag():
     assert len(search(JOBS, fresher_only=False)) == 300
     assert search(JOBS, city="Atlantis") == []
 
+def _get(base, path):
+    try:
+        r = urllib.request.urlopen(base + path)
+        return r.status, r.headers["Content-Type"], r.read()
+    except urllib.error.HTTPError as e:
+        return e.code, e.headers["Content-Type"], e.read()
+
 def test_http_endpoint():
     from api.jobs import handler
     srv = HTTPServer(("127.0.0.1", 0), handler)
     threading.Thread(target=srv.serve_forever, daemon=True).start()
     base = f"http://127.0.0.1:{srv.server_address[1]}"
-    body = json.load(urllib.request.urlopen(base + "/jobs?city=Pune&q=analyst"))
-    srv.shutdown()
-    assert body == search(JOBS, city="Pune", role_contains="analyst")
+    try:
+        code, _, body = _get(base, "/jobs?city=Pune&q=analyst")
+        assert code == 200 and json.loads(body) == search(JOBS, city="Pune", role_contains="analyst")
+        code, _, body = _get(base, "/jobs?fresher_only=maybe")
+        assert code == 400 and "fresher_only" in json.loads(body)["error"]
+        code, _, body = _get(base, "/jobs?fresher_only=FALSE")
+        assert code == 200 and len(json.loads(body)) == 300
+        code, ctype, body = _get(base, "/")
+        assert code == 200 and ctype.startswith("text/html") and b"Fresher" in body
+        assert _get(base, "/nope")[0] == 404
+    finally:
+        srv.shutdown()

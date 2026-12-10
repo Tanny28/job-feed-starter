@@ -1,0 +1,92 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Fresher Jobs</title>
+<style>
+  :root { --bg:#f6f4ef; --card:#fff; --ink:#1d1b16; --muted:#6b665c; --line:#e4dfd4; --accent:#d9480f; --chip:#fff1e8; }
+  * { box-sizing: border-box; }
+  body { margin:0; font:16px/1.45 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; background:var(--bg); color:var(--ink); }
+  header { position:sticky; top:0; z-index:1; background:var(--bg); padding:16px 16px 12px; border-bottom:1px solid var(--line); }
+  h1 { margin:0 0 2px; font-size:22px; letter-spacing:-.02em; }
+  h1 span { color:var(--accent); }
+  .sub { margin:0 0 12px; color:var(--muted); font-size:14px; }
+  .filters { display:grid; grid-template-columns:1fr; gap:8px; }
+  label { position:absolute; width:1px; height:1px; overflow:hidden; clip:rect(0 0 0 0); }
+  input, select { width:100%; font:inherit; padding:12px 14px; border:1px solid var(--line); border-radius:12px; background:#fff; color:var(--ink); min-height:48px; }
+  input:focus, select:focus { outline:2px solid var(--accent); outline-offset:1px; border-color:transparent; }
+  main { padding:12px 16px 40px; max-width:720px; margin:0 auto; }
+  #status { color:var(--muted); font-size:14px; margin:4px 0 12px; }
+  ul { list-style:none; margin:0; padding:0; display:grid; gap:10px; }
+  li a { display:block; background:var(--card); border:1px solid var(--line); border-radius:14px; padding:14px 16px; color:inherit; text-decoration:none; }
+  li a:hover, li a:focus-visible { border-color:var(--accent); }
+  .title { font-weight:650; margin:0 0 2px; }
+  .co { color:var(--muted); margin:0 0 10px; font-size:15px; }
+  .meta { display:flex; flex-wrap:wrap; gap:6px; font-size:13px; }
+  .meta span { background:var(--chip); color:#8a2c05; padding:3px 9px; border-radius:999px; }
+  .meta .date { background:#eee9df; color:var(--muted); }
+  .empty { text-align:center; padding:40px 12px; color:var(--muted); }
+  @media (min-width:640px) { header { padding:24px 24px 14px; } .filters { grid-template-columns:200px 1fr; max-width:720px; } header > * { max-width:720px; margin-left:auto; margin-right:auto; } }
+</style>
+</head>
+<body>
+<header>
+  <h1>Fresher <span>Jobs</span></h1>
+  <p class="sub">0–1 year experience, internships included. Newest first.</p>
+  <form class="filters" role="search" onsubmit="return false">
+    <label for="city">City</label>
+    <select id="city"><option value="">All cities</option></select>
+    <label for="q">Search role</label>
+    <input id="q" type="search" placeholder="Search role, e.g. analyst" autocomplete="off">
+  </form>
+</header>
+<main>
+  <p id="status" aria-live="polite">Loading jobs…</p>
+  <ul id="list"></ul>
+</main>
+<script>
+const $ = id => document.getElementById(id);
+const fmt = d => new Date(d + "T00:00:00").toLocaleDateString("en-IN", { day: "numeric", month: "short" });
+let timer, seq = 0;
+
+function el(tag, cls, text) { const e = document.createElement(tag); if (cls) e.className = cls; if (text) e.textContent = text; return e; }
+
+function render(jobs) {
+  const list = $("list"); list.replaceChildren();
+  $("status").textContent = jobs.length ? `${jobs.length} job${jobs.length > 1 ? "s" : ""}` : "";
+  if (!jobs.length) { list.append(el("li", "empty", "No jobs match. Try another city or role.")); return; }
+  for (const j of jobs) {
+    const a = el("a"); a.href = j.url; a.target = "_blank"; a.rel = "noopener";
+    const meta = el("div", "meta");
+    meta.append(el("span", "", j.city), el("span", "", j.experience), el("span", "date", fmt(j.posted_on)));
+    a.append(el("p", "title", j.title), el("p", "co", j.company), meta);
+    const li = el("li"); li.append(a); list.append(li);
+  }
+}
+
+async function load() {
+  const my = ++seq, params = new URLSearchParams();
+  if ($("city").value) params.set("city", $("city").value);
+  if ($("q").value.trim()) params.set("q", $("q").value.trim());
+  $("status").textContent = "Loading jobs…";
+  try {
+    const res = await fetch("/jobs?" + params);
+    const body = await res.json();
+    if (!res.ok) throw new Error(body.error || res.status);
+    if (my === seq) render(body);  // ignore stale responses when typing fast
+    return body;
+  } catch (e) {
+    if (my === seq) { $("list").replaceChildren(); $("status").textContent = "Couldn't load jobs. Please try again."; }
+  }
+}
+
+$("city").addEventListener("change", load);
+$("q").addEventListener("input", () => { clearTimeout(timer); timer = setTimeout(load, 250); });
+
+load().then(jobs => {  // build the city dropdown from the first (unfiltered) result
+  for (const c of [...new Set((jobs || []).map(j => j.city))].sort()) $("city").append(new Option(c, c));
+});
+</script>
+</body>
+</html>

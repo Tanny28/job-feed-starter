@@ -3,8 +3,8 @@
 - **Broke 3:** `dedupe` keyed on raw company+title+city, so case/alias variants were kept and `?utm_source=feed` copies were not caught.
 - **Judgement call:** in the data, company+title+city alone also merges *different* posts (e.g. J005 Fresher vs J024 3-5 yrs, different links). Since dedupe runs before the fresher filter, a fresher post could vanish behind a senior twin. So the key is now normalized company+title+city **+ canonical URL** (tracking params stripped). Result: 325 -> 300 (exactly the 25 utm copies), 206 fresher posts.
 - **Added (backend track):** `search(jobs, city=None, role_contains=None, fresher_only=True)`: city aliases/case ignored, title substring case-insensitive, newest first (id as tie-break).
-- **API:** `GET /jobs?city=Pune&q=analyst` (+ optional `fresher_only=false`) in `api/jobs.py`, using stdlib `http.server` only (zero deps), and the same file deploys as a Vercel function.
-- **Tests:** original 3 untouched and passing; added `tests/test_search.py` (data counts, search filters/sort, a real HTTP round-trip). `pytest -q` -> 7 passed.
+- **API:** `GET /jobs?city=Pune&q=analyst` (+ `fresher_only=true|false`, anything else -> clear 400 JSON error) in `api/jobs.py`, stdlib `http.server` only (zero deps); the same file deploys as a Vercel function. Bonus: a mobile-first page at `/` (city filter + search box) that calls the API.
+- **Tests:** original 3 untouched and passing; added `tests/test_search.py` (data counts, search, HTTP 200/400/404 + page). Added `pytest.ini` so plain `pytest -q` can import the package (it failed before); GitHub Actions runs the tests on every push.
 - **Threw away:** FastAPI/Flask (not needed for one GET), a DB (325 rows fit in memory), and pagination (YAGNI at this size).
-- **Not done / caveats:** no pagination or rate limiting; the URL is part of the dedupe key, so a repost with a new link counts as a new post.
+- **Not done / caveats:** no pagination; the link is part of the dedupe key, so a repost with a new link counts as new. Data quirk kept as-is: some "Senior" titles say "Fresher", and I trust the experience field.
 - **AI use:** built with Claude Code; I reviewed the data and each change and ran the tests myself.
